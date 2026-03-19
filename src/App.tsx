@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, OrbitControls } from "@react-three/drei";
+import { Environment, OrbitControls, useTexture } from "@react-three/drei";
 import {
   Suspense,
   useCallback,
@@ -111,7 +111,7 @@ const BIRTHDAY_CARDS: ReadonlyArray<BirthdayCardConfig> = [
   },
   {
     id: "card2",
-    image: "/card1.png",
+    image: "/card2.png",
     position: [2.4, 0.081, -1.0],
     rotation: [-Math.PI / 2, 0, 0],
   },
@@ -165,6 +165,16 @@ const BIRTHDAY_CARDS: ReadonlyArray<BirthdayCardConfig> = [
     rotation: [-Math.PI / 2, 0, 0],
   },
 ];
+
+function LogoBanner({ position }: { position: [number, number, number] }) {
+  const texture = useTexture("/home-in.jpg");
+  return (
+    <mesh position={position} rotation={[0, Math.PI / 2, 0]}>
+      <planeGeometry args={[1, 0.5]} />
+      <meshStandardMaterial map={texture} />
+    </mesh>
+  );
+}
 
 function AnimatedScene({
   isPlaying,
@@ -362,6 +372,7 @@ function AnimatedScene({
           rotation={[0, 3.9, 0]}
           scale={0.75}
         />
+        <LogoBanner position={[-1.45, 1.3, 0]} />
         {cards.map((card) => (
           <BirthdayCard
             key={card.id}
