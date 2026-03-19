@@ -77,20 +77,20 @@ const BACKGROUND_FADE_START = Math.max(
 );
 
 const TYPED_LINES = [
-  "> hi char!",
+  "> hey jesse!",
   "...",
-  "> today marks 3 months together.",
+  "> from the short time we worked together,",
+  "> it’s clear you’re an amazing engineering manager.",
   "...",
-  "> so i made this computer program",
+  "> the team will really miss you.",
+  "> thanks for everything you’ve done.",
+  "> wishing you all the best.",
   "...",
-  `  (\\_/)
-  ( •_•)
-  / >♡   for you.`,
-  "...",
-  "love, kev",
+  "— the bellara team",
+  "...", 
 ];
 
-const TYPED_CHAR_DELAY = 100;
+const TYPED_CHAR_DELAY = 80;
 const POST_TYPING_SCENE_DELAY = 1000;
 const CURSOR_BLINK_INTERVAL = 480;
 
@@ -102,11 +102,67 @@ type BirthdayCardConfig = {
 };
 
 const BIRTHDAY_CARDS: ReadonlyArray<BirthdayCardConfig> = [
+  // Front row (closer to camera) — 5 cards
   {
-    id: "confetti",
-    image: "/card.png",
-    position: [1.2, 0.081, -1.8],
-    rotation: [-Math.PI / 2, 0, Math.PI / 3],
+    id: "card1",
+    image: "/card1.png",
+    position: [2.4, 0.081, -2.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  {
+    id: "card2",
+    image: "/card1.png",
+    position: [2.4, 0.081, -1.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  {
+    id: "card3",
+    image: "/card1.png",
+    position: [2.4, 0.081, 0.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  {
+    id: "card4",
+    image: "/card1.png",
+    position: [2.4, 0.081, 1.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  {
+    id: "card5",
+    image: "/card1.png",
+    position: [2.4, 0.081, 2.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  // Back row — 5 cards
+  {
+    id: "card6",
+    image: "/card1.png",
+    position: [1.0, 0.081, -2.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  {
+    id: "card7",
+    image: "/card1.png",
+    position: [1.0, 0.081, -1.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  {
+    id: "card8",
+    image: "/card1.png",
+    position: [1.0, 0.081, 0.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  {
+    id: "card9",
+    image: "/card1.png",
+    position: [1.0, 0.081, 1.0],
+    rotation: [-Math.PI / 2, 0, 0],
+  },
+  {
+    id: "card10",
+    image: "/card1.png",
+    position: [1.0, 0.081, 2.0],
+    rotation: [-Math.PI / 2, 0, 0],
   },
 ];
 
@@ -318,11 +374,14 @@ function AnimatedScene({
           />
         ))}
       </group>
-      <group ref={cakeGroup}>
+      <group ref={cakeGroup} position={[-1.45, 0, 0]}>
         <Cake />
       </group>
-      <group ref={candleGroup}>
-        <Candle isLit={candleLit} scale={0.25} position={[0, 1.1, 0]} />
+      <group ref={candleGroup} position={[-1.45, 0, 0]}>
+        <Candle isLit={candleLit} scale={0.2} position={[-0.15, 0.85, -0.15]} />
+        <Candle isLit={candleLit} scale={0.2} position={[0.15, 0.85, -0.15]} />
+        <Candle isLit={candleLit} scale={0.2} position={[-0.15, 0.85, 0.15]} />
+        <Candle isLit={candleLit} scale={0.2} position={[0.15, 0.85, 0.15]} />
       </group>
     </>
   );
