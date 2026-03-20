@@ -40,6 +40,7 @@ type AnimatedSceneProps = {
 
 const CAKE_START_Y = 10;
 const CAKE_END_Y = 0;
+const CAKE_X = -2.2;
 const CAKE_DESCENT_DURATION = 3;
 
 const TABLE_START_Z = 30;
@@ -117,7 +118,7 @@ const BIRTHDAY_CARDS: ReadonlyArray<BirthdayCardConfig> = [
   },
   {
     id: "card3",
-    image: "/card1.png",
+    image: "/card3.png",
     position: [2.4, 0.081, 0.0],
     rotation: [-Math.PI / 2, 0, 0],
   },
@@ -227,11 +228,11 @@ function AnimatedScene({
     }
 
     if (!hasPrimedRef.current) {
-      cake.position.set(0, CAKE_START_Y, 0);
+      cake.position.set(CAKE_X, CAKE_START_Y, 0);
       cake.rotation.set(0, 0, 0);
       table.position.set(0, 0, TABLE_START_Z);
       table.rotation.set(0, 0, 0);
-      candle.position.set(0, CANDLE_START_Y, 0);
+      candle.position.set(CAKE_X, CANDLE_START_Y, 0);
       candle.visible = false;
       hasPrimedRef.current = true;
     }
@@ -265,7 +266,7 @@ function AnimatedScene({
     const cakeProgress = clamp(clampedElapsed / CAKE_DESCENT_DURATION, 0, 1);
     const cakeEase = easeOutCubic(cakeProgress);
     cake.position.y = lerp(CAKE_START_Y, CAKE_END_Y, cakeEase);
-    cake.position.x = 0;
+    cake.position.x = CAKE_X;
     cake.position.z = 0;
     cake.rotation.y = cakeEase * Math.PI * 2;
     cake.rotation.x = 0;
@@ -297,7 +298,7 @@ function AnimatedScene({
       candle.position.y = lerp(CANDLE_START_Y, CANDLE_END_Y, candleEase);
     } else {
       candle.visible = false;
-      candle.position.set(0, CANDLE_START_Y, 0);
+      candle.position.set(CAKE_X, CANDLE_START_Y, 0);
     }
 
     if (clampedElapsed < BACKGROUND_FADE_START) {
@@ -317,10 +318,10 @@ function AnimatedScene({
 
     const animationDone = clampedElapsed >= totalAnimationTime;
     if (animationDone) {
-      cake.position.set(0, CAKE_END_Y, 0);
+      cake.position.set(CAKE_X, CAKE_END_Y, 0);
       cake.rotation.set(0, 0, 0);
       table.position.set(0, 0, TABLE_END_Z);
-      candle.position.set(0, CANDLE_END_Y, 0);
+      candle.position.set(CAKE_X, CANDLE_END_Y, 0);
       candle.visible = true;
       emitBackgroundOpacity(0);
       emitEnvironmentProgress(1);
@@ -372,7 +373,7 @@ function AnimatedScene({
           rotation={[0, 3.9, 0]}
           scale={0.75}
         />
-        <LogoBanner position={[-1.45, 1.3, 0]} />
+        <LogoBanner position={[-2.2, 1.3, 0]} />
         {cards.map((card) => (
           <BirthdayCard
             key={card.id}
@@ -385,10 +386,10 @@ function AnimatedScene({
           />
         ))}
       </group>
-      <group ref={cakeGroup} position={[-1.45, 0, 0]}>
+      <group ref={cakeGroup} position={[-2.2, 0, 0]}>
         <Cake />
       </group>
-      <group ref={candleGroup} position={[-1.45, 0, 0]}>
+      <group ref={candleGroup} position={[-2.2, 0, 0]}>
         <Candle isLit={candleLit} scale={0.2} position={[-0.15, 0.85, -0.15]} />
         <Candle isLit={candleLit} scale={0.2} position={[0.15, 0.85, -0.15]} />
         <Candle isLit={candleLit} scale={0.2} position={[-0.15, 0.85, 0.15]} />
