@@ -134,35 +134,29 @@ const BIRTHDAY_CARDS: ReadonlyArray<BirthdayCardConfig> = [
     position: [2.4, 0.081, 2.0],
     rotation: [-Math.PI / 2, 0, 0],
   },
-  // Back row — 5 cards
+  // Back row — 4 cards (centered)
   {
     id: "card6",
     image: "/cards/card6.png",
-    position: [1.0, 0.081, -2.0],
+    position: [1.0, 0.081, -1.5],
     rotation: [-Math.PI / 2, 0, 0],
   },
   {
     id: "card7",
-    image: "/cards/card1.png",
-    position: [1.0, 0.081, -1.0],
+    image: "/cards/card7.png",
+    position: [1.0, 0.081, -0.5],
     rotation: [-Math.PI / 2, 0, 0],
   },
   {
     id: "card8",
-    image: "/cards/card1.png",
-    position: [1.0, 0.081, 0.0],
+    image: "/cards/card8.png",
+    position: [1.0, 0.081, 0.5],
     rotation: [-Math.PI / 2, 0, 0],
   },
   {
     id: "card9",
-    image: "/cards/card1.png",
-    position: [1.0, 0.081, 1.0],
-    rotation: [-Math.PI / 2, 0, 0],
-  },
-  {
-    id: "card10",
-    image: "/cards/card1.png",
-    position: [1.0, 0.081, 2.0],
+    image: "/cards/card9.png",
+    position: [1.0, 0.081, 1.5],
     rotation: [-Math.PI / 2, 0, 0],
   },
 ];
