@@ -1,0 +1,274 @@
+name: PR Review Priority
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+  pull_request:
+    types: [opened, edited, labeled, unlabeled, review_requested, ready_for_review]
+
+permissions:
+  contents: read
+
+env:
+  DRY_RUN: 'true'
+
+jobs:
+  rank:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          PROJECT_ID: ${{ vars.PROJECT_ID }}
+          PROJECT_FIELD_IDS: ${{ vars.PROJECT_FIELD_IDS }}
+        with:
+          github-token: ${{ secrets.PROJECTS_TOKEN || github.token }}
+          script: |
+            const projectId = process.env.PROJECT_ID || '';
+            const fieldIds = JSON.parse(process.env.PROJECT_FIELD_IDS || '{}');
+            const dryRun = process.env.DRY_RUN === 'true';
+
+            const { owner, repo } = context.repo;
+
+            const query = `query($owner: String!, $repo: String!) {
+              repository(owner: $owner, name: $repo) {
+                pullRequests(states: OPEN, first: 100, orderBy: {field: CREATED_AT, direction: ASC}) {
+                  nodes {
+                    id
+                    number
+                    title
+                    createdAt
+                    additions
+                    deletions
+                    isDraft
+                    labels(first: 20) {
+                      nodes { name }
+                    }
+                    milestone {
+                      dueOn
+                    }
+                    timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 1) {
+                      nodes {
+                        ... on ReviewRequestedEvent {
+                          createdAt
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }`;
+
+            const result = await github.graphql(query, { owner, repo });
+            const prs = result.repository.pullRequests.nodes.filter(pr => !pr.isDraft);
+            const now = Date.now();
+
+            if (prs.length === 0) {
+              core.info('No open non-draft PRs found.');
+              return;
+            }
+
+            const scored = prs.map(pr => {
+              const reviewRequestedAt =
+                pr.timelineItems.nodes[0]?.createdAt || pr.createdAt;
+              const ageH =
+                (now - new Date(reviewRequestedAt).getTime()) / (1000 * 60 * 60);
+              const ageNorm = (Math.min(ageH, 168) / 168) * 100;
+
+              const labels = pr.labels.nodes.map(l => l.name);
+              const blocking = labels.includes('blocking') ? 1 : 0;
+
+              let deadlineNorm = 0;
+              if (pr.milestone?.dueOn) {
+                const daysUntil =
+                  (new Date(pr.milestone.dueOn).getTime() - now) /
+                  (1000 * 60 * 60 * 24);
+                deadlineNorm = Math.max(
+                  0,
+                  Math.min(100, 100 - (daysUntil / 14) * 100)
+                );
+              }
+
+              const totalChanges = pr.additions + pr.deletions;
+              const sizeNorm =
+                Math.max(0, 100 - (Math.min(totalChanges, 1000) / 1000) * 100);
+
+              const score =
+                0.4 * ageNorm +
+                0.3 * blocking * 100 +
+                0.2 * deadlineNorm +
+                0.1 * sizeNorm;
+
+              let priority;
+              if (score >= 75) priority = 'P0';
+              else if (score >= 50) priority = 'P1';
+              else if (score >= 25) priority = 'P2';
+              else priority = 'P3';
+
+              let sizeLabel;
+              if (totalChanges < 10) sizeLabel = 'XS';
+              else if (totalChanges < 50) sizeLabel = 'S';
+              else if (totalChanges < 250) sizeLabel = 'M';
+              else if (totalChanges < 800) sizeLabel = 'L';
+              else sizeLabel = 'XL';
+
+              return {
+                id: pr.id,
+                number: pr.number,
+                title: pr.title,
+                score: Math.round(score * 10) / 10,
+                priority,
+                ageH: Math.round(ageH * 10) / 10,
+                blocking: blocking === 1,
+                deadlineNorm: Math.round(deadlineNorm * 10) / 10,
+                sizeLabel,
+                sizeNorm: Math.round(sizeNorm * 10) / 10,
+                sprintDue: pr.milestone?.dueOn
+                  ? pr.milestone.dueOn.split('T')[0]
+                  : null,
+              };
+            });
+
+            scored.sort((a, b) => b.score - a.score);
+
+            core.info('\n=== PR Review Priority Ranking ===');
+            core.info(`DRY_RUN: ${dryRun}`);
+            console.table(
+              scored.map(s => ({
+                '#': s.number,
+                Title: s.title.substring(0, 40),
+                Score: s.score,
+                Priority: s.priority,
+                'Age (h)': s.ageH,
+                Blocking: s.blocking ? 'yes' : 'no',
+                Deadline: s.deadlineNorm,
+                Size: s.sizeLabel,
+              }))
+            );
+
+            if (dryRun) {
+              core.info(
+                'DRY_RUN is true — skipping project board updates. ' +
+                  'Set DRY_RUN=false and configure PROJECTS_TOKEN to enable writes.'
+              );
+              return;
+            }
+
+            if (!projectId) {
+              core.setFailed('vars.PROJECT_ID is required when DRY_RUN is false.');
+              return;
+            }
+
+            const setField = async (itemId, fieldKey, value) => {
+              const field = fieldIds[fieldKey];
+              if (!field?.fieldId) return;
+              await github.graphql(
+                `mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $value: ProjectV2FieldValue!) {
+                  updateProjectV2ItemFieldValue(input: {
+                    projectId: $projectId, itemId: $itemId,
+                    fieldId: $fieldId, value: $value
+                  }) { projectV2Item { id } }
+                }`,
+                { projectId, itemId, fieldId: field.fieldId, value }
+              );
+            };
+
+            for (const pr of scored) {
+              const addResult = await github.graphql(
+                `mutation($projectId: ID!, $contentId: ID!) {
+                  addProjectV2ItemById(input: {projectId: $projectId, contentId: $contentId}) {
+                    item { id }
+                  }
+                }`,
+                { projectId, contentId: pr.id }
+              );
+              const itemId = addResult.addProjectV2ItemById.item.id;
+
+              const pOpt = fieldIds.Priority?.options?.[pr.priority];
+              if (pOpt) await setField(itemId, 'Priority', { singleSelectOptionId: pOpt });
+
+              await setField(itemId, 'Score', { number: pr.score });
+              await setField(itemId, 'Age hrs', { number: pr.ageH });
+
+              const bOpt = fieldIds.Blocking?.options?.[pr.blocking ? 'yes' : 'no'];
+              if (bOpt) await setField(itemId, 'Blocking', { singleSelectOptionId: bOpt });
+
+              if (pr.sprintDue) {
+                await setField(itemId, 'Sprint due', { date: pr.sprintDue });
+              }
+
+              // Size may be configured as a single-select or a plain text field
+              const sOpt = fieldIds.Size?.options?.[pr.sizeLabel];
+              if (sOpt) {
+                await setField(itemId, 'Size', { singleSelectOptionId: sOpt });
+              } else {
+                await setField(itemId, 'Size', { text: pr.sizeLabel });
+              }
+
+              core.info(`Updated PR #${pr.number} → ${pr.priority} (score: ${pr.score})`);
+            }
+
+  drift-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const prNumber = context.payload.pull_request.number;
+
+            const files = await github.paginate(
+              github.rest.pulls.listFiles,
+              { owner, repo, pull_number: prNumber, per_page: 100 }
+            );
+
+            const filenames = files.map(f => f.filename);
+            const addedOrRenamed = files
+              .filter(f => f.status === 'added' || f.status === 'renamed')
+              .map(f => f.filename);
+
+            const errors = [];
+
+            // Lambda handler added/renamed without infra update
+            const handlerRe = /^services\/([^/]+)\/.*handlers?\//;
+            const newHandlerSvcs = new Set();
+            for (const f of addedOrRenamed) {
+              const m = f.match(handlerRe);
+              if (m) newHandlerSvcs.add(m[1]);
+            }
+            for (const svc of newHandlerSvcs) {
+              const tf = `services/${svc}/infra/lambdas.tf`;
+              if (!filenames.includes(tf)) {
+                errors.push(
+                  `Lambda handler added/renamed in services/${svc}/ but ${tf} not updated.`
+                );
+              }
+            }
+
+            // API handler changed without docs/Swagger update
+            const apiRe = /^services\/([^/]+)\/.*(?:api|routes|controllers)\//;
+            const changedApiSvcs = new Set();
+            for (const f of filenames) {
+              const m = f.match(apiRe);
+              if (m) changedApiSvcs.add(m[1]);
+            }
+            const docFiles = filenames.filter(
+              f => f.startsWith('docs/') || /swagger|openapi/i.test(f)
+            );
+            if (changedApiSvcs.size > 0 && docFiles.length === 0) {
+              errors.push(
+                `API handlers changed in [${[...changedApiSvcs].join(', ')}] but no docs/ or Swagger files updated.`
+              );
+            }
+
+            if (errors.length > 0) {
+              core.setFailed(
+                'Drift detected:\n' + errors.map(e => `  • ${e}`).join('\n')
+              );
+            } else {
+              core.info('No drift detected.');
+            }
