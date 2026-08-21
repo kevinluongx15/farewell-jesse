@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  DRY_RUN: 'true'
+  DRY_RUN: 'false'
 
 jobs:
   rank:
